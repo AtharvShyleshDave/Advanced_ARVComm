@@ -1,135 +1,102 @@
-# RF + VLC + TinyML ESP32 Deployment Package
+# RF + VLC TinyML ESP32 Receiver
 
-## What this does
+## Hardware
 
-This sketch integrates the supplied TinyML Random Forest models with the original ESP32 + nRF24 + Manchester VLC transmitter.
+ESP32 + nRF24L01 + VLC receiver input.
 
-The important behavior is:
+### nRF24 pins
 
-    Feature measurements
-            |
-            v
-       Model 1 (ML)
-            |
-       +----+----+
-       |         |
-      RF        VLC
-       |
-       v
-    Model 2
-       |
-    256/768/1500 B
+- CE  -> GPIO 4
+- CSN -> GPIO 5
+- SCK -> GPIO 18
+- MISO -> GPIO 19
+- MOSI -> GPIO 23
+- VCC -> 3.3 V
+- GND -> GND
 
-The 5-second interval is ONLY the re-inference interval. It does NOT alternate RF and VLC.
+### VLC input
 
-Model 1 itself chooses the active link:
+- VLC receiver output -> GPIO 27
 
-    0 = VLC
-    1 = RF
+## Model 1
 
-Model 2 is evaluated only when RF is selected:
+The supplied Model 1 is a 12-feature RF/VLC link classifier.
 
-    0 = 256 B
-    1 = 768 B
-    2 = 1500 B
+Feature order:
 
-## Files
+0. RF modulation
+1. RF SNR
+2. RF BER
+3. RF throughput
+4. VLC distance
+5. VLC irradiance angle
+6. VLC incidence angle
+7. VLC ambient light
+8. VLC blockage
+9. VLC SNR
+10. VLC BER
+11. VLC throughput
 
-- `RF_VLC_TinyML_ESP32.ino` - complete transmitter sketch
-- `model1_hybrid_rf_vlc_tinyml.h` - Model 1 Random Forest
-- `model2_adaptive_fragmentation_tinyml.h` - Model 2 Random Forest
-- `tinyml_features.h` - official feature ordering from the supplied package
+The model result is interpreted as:
 
-## Important fix
-
-The original two generated headers both declared a global type named `TinyMLNode`. Including both in one Arduino sketch causes a C++ redefinition error.
-
-This deployment package renames them to:
-
-- `Model1TinyMLNode`
-- `Model2TinyMLNode`
-
-The tree parameters and prediction logic are otherwise unchanged.
+- 0 -> VLC
+- 1 -> RF
 
 ## Demo mode
 
-`DEMO_MODE` is set to `true` by default.
+`DEMO_MODE` is `true` by default.
 
-Every 5 seconds the sketch alternates between two environmental feature vectors:
+The sketch alternates between controlled RF-favorable and VLC-favorable feature states every 5 seconds. The timer only causes a new inference. It does NOT directly choose the communication protocol.
 
-1. RF-favorable conditions
-2. VLC-favorable conditions
+The Model 1 result controls:
 
-Those feature vectors are passed to Model 1. The sketch does NOT force the resulting link. The prediction returned by Model 1 becomes `selectedLink`, and the transmitter then uses that link.
+- RF -> nRF24 receiver active
+- VLC -> nRF24 stopped, VLC input active
 
-This is useful for demonstrating the ML switching behavior without needing all of the physical RF/VLC measurement sensors connected.
+This is intended to demonstrate ML-controlled link switching.
 
-Expected behavior is approximately:
-
-    RF-favorable features
-        -> Model 1
-        -> RF
-        -> nRF24 transmits
-
-    VLC-favorable features
-        -> Model 1
-        -> VLC
-        -> LED transmits Manchester-coded data
-
-The serial monitor explicitly prints `>>> ML LINK SWITCH <<<` when the predicted link changes.
-
-## Real hardware mode
+## Real deployment
 
 Set:
 
-    #define DEMO_MODE false
+```cpp
+#define DEMO_MODE false
+```
 
-Then replace `updateFeatures()` with your real feature-acquisition code.
+Then replace `updateRealFeatures()` with actual RF/VLC measurements.
 
-The official feature order is:
+Do not claim the model is using real measured conditions until those feature values are actually measured.
 
-### Model 1
+## RF settings
 
-0. RF modulation
-1. RF SNR dB
-2. RF BER
-3. RF throughput Mbps
-4. VLC distance m
-5. VLC irradiance angle deg
-6. VLC incidence angle deg
-7. VLC ambient light [0,1]
-8. VLC blockage 0/1
-9. VLC SNR dB
-10. VLC BER
-11. VLC throughput Mbps
+Both transmitter and receiver must use:
 
-### Model 2
+```cpp
+radio.setChannel(76);
+radio.setDataRate(RF24_1MBPS);
+radio.setPALevel(RF24_PA_LOW);
+```
 
-0. RF modulation
-1. RF SNR dB
-2. RF signal power
-3. RF noise power
-4. RF BER
-5. RF throughput Mbps
+and:
 
-Do not manually assign RF/VLC based on the measurements. Feed the measurements to Model 1 and let its output select the link.
+```cpp
+const byte address[6] = "00001";
+```
 
-## nRF24 packet-size note
+## VLC format
 
-Model 2's 256/768/1500-byte output is an application-level fragmentation decision. An nRF24L01+ cannot place 256, 768, or 1500 bytes into one physical radio payload because its maximum payload is 32 bytes.
+The receiver expects the existing transmitter's Manchester convention:
 
-A production implementation therefore needs an additional packetization layer that splits each application fragment into <=32-byte nRF24 payloads.
+- 0 = HIGH -> LOW
+- 1 = LOW -> HIGH
+- half-bit = 5 ms
 
-The supplied demo retains the original short `RF MESSAGE FROM ESP32` transmission so the RF/VLC switching can be tested without introducing a second packet-reassembly system.
+The current transmitter sends the three-byte message:
 
-## Arduino IDE
+`VLC`
 
-Install the RF24 library, select your ESP32 board, and place all three `.h` files in the same sketch folder as the `.ino` file.
+## Important
 
-Baud rate:
+Model 2 is included because it is part of the supplied TinyML deployment package, but this receiver does not use Model 2 for link selection. Model 2 is intended for RF adaptive fragmentation on the transmitter/application side.
 
-    115200
-
-## Research limitation
-
-The supplied README states that Model 1 was trained using synthetic/reconstructed RF conditions because the original RML2016.10a dataset was not supplied. Therefore, the ML switching demonstration is a hardware proof-of-concept, not evidence of final real-world generalization.
+nRF24L01 hardware has a maximum physical payload of 32 bytes, so a Model-2 application fragment of 256, 768, or 1500 bytes must be fragmented into multiple nRF24 packets.
