@@ -1,0 +1,13 @@
+Project Component Description: Adaptive Packet Fragmentation in Hybrid RF/VLC Networks
+
+1. Overview and Core Purpose
+   In a hybrid RF/VLC communication system, data can be simultaneously or alternatively routed through two vastly different physical mediums:   VLC (Visible Light Communication): Offers massive, unlicensed bandwidth and high data rates, but is highly prone to sudden line-of-sight (LoS) blockages, shadowing, and short-range constraints.   RF (Radio Frequency): Provides ubiquitous coverage, high mobility support, and reliability, but suffers from limited bandwidth, congestion, and multipath interference.
+   Adaptive Packet Fragmentation is a dynamic link-layer mechanism designed to bridge this heterogeneity. Instead of sending standard, uniformly sized packets, the system analyzes real-time channel conditions (such as Signal-to-Noise Ratio (SNR), Bit Error Rate (BER), and blockages) and dynamically splits data payloads into optimally sized fragments tailored specifically for the path they will traverse
+2.Key Operational Mechanisms
+   Real-Time Channel Quality Assessment:The system continuously monitors the state of both the RF and VLC links. If a user moves behind an obstacle, the VLC channel metrics drop rapidly, whereas the RF metrics remain stable.   Dynamic Fragment Sizing:For High-Speed, Stable VLC Links: Larger packet fragments can be utilized to maximize throughput and minimize header overhead.For Degraded or Blocked VLC Links / Fallback RF Links: Packets are aggressively fragmented into smaller blocks. Smaller fragments minimize the retransmission penalty if a packet gets corrupted, optimizing error resilience over fluctuating channels.Traffic Splitting and Multipath Routing:The fragmentation engine coordinates with the packet scheduler to distribute fragments across both interfaces simultaneously (bandwidth aggregation) or steer them to the surviving link during a sudden VLC blackout.   Reassembly at the Receiver:The destination node utilizes sequence numbers and fragment offset identifiers within the header to seamlessly reorder and reconstruct the original application-layer data packets, hiding physical layer fluctuations from higher protocols (like TCP/UDP).
+3. Project Objectives & Expected Benefits
+   Maximized Goodput & Efficiency: Prevents large packet dropouts on the fragile VLC link by scaling down fragment sizes before retransmission storms occur.
+
+Seamless Mobility and Handover: Mitigates connection drops when a user transitions out of the LED coverage cone or experiences a physical blockage.
+
+Optimized Latency: Critical data or control packets can be shrunk and pushed instantly over the reliable RF link, bypassing congested or failing optical queues.
