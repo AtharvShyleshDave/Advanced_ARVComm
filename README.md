@@ -95,6 +95,8 @@ The current transmitter sends the three-byte message:
 
 `VLC`
 
+This receiver is part of a hybrid RF/VLC communication system 
+
 ## Important
 
 Model 2 is included because it is part of the supplied TinyML deployment package, but this receiver does not use Model 2 for link selection. Model 2 is intended for RF adaptive fragmentation on the transmitter/application side.
